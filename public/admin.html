@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Link Rotator — Admin</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;margin:0;padding:24px 16px}
+  .wrap{max-width:760px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:#94a3b8;font-size:14px;margin:0 0 20px}
+  .card{background:#1e293b;border:1px solid #334155;border-radius:14px;padding:18px;margin-bottom:16px}
+  label{font-size:13px;color:#94a3b8;display:block;margin-bottom:6px}
+  input[type=text],input[type=password],textarea{width:100%;background:#0f172a;border:1px solid #334155;color:#e2e8f0;border-radius:10px;padding:10px 12px;font-size:14px}
+  textarea{min-height:90px;resize:vertical}
+  button{background:#0284c7;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px;cursor:pointer}
+  button:hover{background:#0369a1}
+  button.ghost{background:transparent;border:1px solid #334155;color:#e2e8f0}
+  button.danger{background:transparent;border:1px solid #7f1d1d;color:#fca5a5;padding:8px 10px}
+  .row{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+  .row .label-in{flex:0 0 130px}
+  .row .url-in{flex:1}
+  .switch{display:flex;align-items:center;gap:6px;font-size:13px;color:#94a3b8;white-space:nowrap}
+  .msg{font-size:14px;margin-top:12px;min-height:20px}
+  .ok{color:#4ade80}.err{color:#f87171}
+  .share{display:flex;gap:8px}
+  .share input{flex:1}
+  .hidden{display:none}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  @media(max-width:560px){.row{flex-wrap:wrap}.row .label-in{flex:1 1 100%}}
+</style></head>
+<body><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Link Rotator</h1>
+      <p class="sub">Apna permanent link share karo — peeche wale links yahan se badlo, share kiya hua link kabhi change nahi hoga.</p>
+    </div>
+    <button id="logout" class="ghost hidden">Logout</button>
+  </div>
+
+  <div id="loginCard" class="card hidden">
+    <label for="password">Admin password</label>
+    <div class="row" style="margin:0">
+      <input id="password" type="password" class="url-in" placeholder="Password likho" autocomplete="current-password">
+      <button id="loginBtn">Login</button>
+    </div>
+    <div id="loginMsg" class="msg"></div>
+  </div>
+
+  <div id="panel" class="hidden">
+    <div class="card">
+      <label>Tumhara permanent share link</label>
+      <div class="share">
+        <input id="shareLink" type="text" readonly>
+        <button id="copyBtn" class="ghost">Copy</button>
+      </div>
+      <p class="sub" style="margin:10px 0 0">Is link ko khud baar baar click karke test mat karo — Adsterra self-click ko fraud samajhta hai.</p>
+    </div>
+
+    <div class="card">
+      <label>Links (jo ON hain, un mein se random khulega)</label>
+      <div id="rows"></div>
+      <button id="addBtn" class="ghost">+ Ek link add karo</button>
+    </div>
+
+    <div class="card">
+      <label for="bulk">Bulk add — har line mein ek link paste karo</label>
+      <textarea id="bulk" placeholder="https://link-1&#10;https://link-2&#10;https://link-3"></textarea>
+      <div style="margin-top:10px"><button id="bulkBtn" class="ghost">Ye links add karo</button></div>
+    </div>
+
+    <button id="saveBtn" style="width:100%;padding:14px;font-size:15px">Save karo — foran live ho jayega</button>
+    <div id="msg" class="msg"></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let links = [];
+
+function showMsg(el, text, ok) {
+  el.textContent = text;
+  el.className = "msg " + (ok ? "ok" : "err");
+}
+
+function render() {
+  const box = $("rows");
+  box.replaceChildren();
+  links.forEach((link, i) => {
+    const row = document.createElement("div");
+    row.className = "row";
+
+    const label = document.createElement("input");
+    label.type = "text"; label.className = "label-in";
+    label.placeholder = "Naam (optional)"; label.value = link.label || "";
+    label.oninput = () => { links[i].label = label.value; };
+
+    const url = document.createElement("input");
+    url.type = "text"; url.className = "url-in";
+    url.placeholder = "https://adsterra-direct-link..."; url.value = link.url || "";
+    url.oninput = () => { links[i].url = url.value; };
+
+    const sw = document.createElement("label");
+    sw.className = "switch";
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.checked = link.enabled !== false;
+    cb.onchange = () => { links[i].enabled = cb.checked; };
+    sw.append(cb, document.createTextNode("ON"));
+
+    const del = document.createElement("button");
+    del.className = "danger"; del.textContent = "Delete";
+    del.onclick = () => { links.splice(i, 1); render(); };
+
+    row.append(label, url, sw, del);
+    box.append(row);
+  });
+  if (links.length === 0) {
+    const p = document.createElement("p");
+    p.className = "sub"; p.textContent = "Abhi koi link nahi hai — neeche se add karo.";
+    box.append(p);
+  }
+}
+
+async function load() {
+  const res = await fetch("/api/links");
+  if (res.status === 401) {
+    $("loginCard").classList.remove("hidden");
+    $("panel").classList.add("hidden");
+    $("logout").classList.add("hidden");
+    return;
+  }
+  const data = await res.json();
+  if (!res.ok) { showMsg($("loginMsg"), data.error || "Error", false); $("loginCard").classList.remove("hidden"); return; }
+  links = data.links || [];
+  $("loginCard").classList.add("hidden");
+  $("panel").classList.remove("hidden");
+  $("logout").classList.remove("hidden");
+  $("shareLink").value = location.origin + "/";
+  render();
+}
+
+$("loginBtn").onclick = async () => {
+  const res = await fetch("/api/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password: $("password").value }),
+  });
+  const data = await res.json();
+  if (!res.ok) return showMsg($("loginMsg"), data.error || "Login fail", false);
+  $("password").value = "";
+  load();
+};
+$("password").addEventListener("keydown", (e) => { if (e.key === "Enter") $("loginBtn").click(); });
+
+$("logout").onclick = async () => { await fetch("/api/logout", { method: "POST" }); load(); };
+$("addBtn").onclick = () => { links.push({ label: "", url: "", enabled: true }); render(); };
+$("bulkBtn").onclick = () => {
+  const lines = $("bulk").value.split(/\s+/).map((s) => s.trim()).filter(Boolean);
+  lines.forEach((url) => links.push({ label: "", url, enabled: true }));
+  $("bulk").value = "";
+  render();
+  showMsg($("msg"), lines.length + " link(s) add ho gaye — ab Save karo.", true);
+};
+$("copyBtn").onclick = async () => {
+  await navigator.clipboard.writeText($("shareLink").value);
+  showMsg($("msg"), "Share link copy ho gaya.", true);
+};
+$("saveBtn").onclick = async () => {
+  const res = await fetch("/api/links", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ links }),
+  });
+  const data = await res.json();
+  if (!res.ok) return showMsg($("msg"), data.error || "Save fail", false);
+  links = data.links;
+  render();
+  const active = links.filter((l) => l.enabled).length;
+  showMsg($("msg"), "Save ho gaya — " + active + " link(s) active hain, rotation live hai.", true);
+};
+
+load();
+</script>
+</body></html>

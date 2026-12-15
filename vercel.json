@@ -1,0 +1,1 @@
+{"$schema":"https://openapi.vercel.sh/vercel.json","headers":[{"headers":[{"key":"X-Robots-Tag","value":"noindex, nofollow"}],"source":"/(.*)"}],"rewrites":[{"destination":"/api/rotate","source":"/"},{"destination":"/api/rotate","source":"/go"},{"destination":"/admin.html","source":"/admin"}]}
